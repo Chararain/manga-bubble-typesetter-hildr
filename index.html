@@ -33,11 +33,26 @@
   input[type=color]{width:42px;height:22px;border:1px solid #444;background:#111;vertical-align:middle;}
   .tag{font-size:11px;padding:1px 5px;border-radius:3px;background:rgba(45,108,223,.2);color:var(--fg);}
   .hint{font-size:11px;color:#888;line-height:1.6;margin-top:8px;}
+  #ctxmenu{position:fixed;z-index:300;background:var(--panel);border:1px solid var(--line);
+    border-radius:7px;padding:5px 0;min-width:170px;box-shadow:0 10px 30px #000b;display:none;font-size:13px;}
+  #ctxmenu .mi{padding:8px 15px;cursor:pointer;color:var(--fg);white-space:nowrap;}
+  #ctxmenu .mi:hover{background:var(--accent);color:#fff;}
+  #ctxmenu .mi.danger{color:#ff7b7b;}
+  #ctxmenu .mi.danger:hover{background:#c0392b;color:#fff;}
+  #ctxmenu .sep{height:1px;background:var(--line);margin:4px 0;}
+  #ctxmenu .ttl{padding:6px 15px;font-size:11px;color:#888;}
   .palrow{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:4px;}
   .sw{width:22px;height:22px;border-radius:4px;border:1px solid #555;cursor:pointer;position:relative;}
   .sw:hover{outline:2px solid var(--accent);}
   .swadd{width:22px;height:22px;border-radius:4px;border:1px dashed #666;color:#9ad;cursor:pointer;
     display:flex;align-items:center;justify-content:center;font-size:14px;background:transparent;}
+  #tabs2{display:flex;gap:4px;margin:10px 0 8px;}
+  #tabs2 button{flex:1;padding:9px 0;font-size:13px;background:#2a2a33;border:0;border-radius:6px;
+    color:#aaa;cursor:pointer;font-weight:600;}
+  #tabs2 button:hover{background:#34343f;color:#ddd;}
+  #tabs2 button.on{background:var(--accent);color:#fff;}
+  .pane{display:none;}
+  .pane.on{display:block;}
   #special{background:#1c1c22;border:1px solid #2f2f3a;border-radius:6px;padding:8px;margin-top:6px;}
 
   #bgimg{position:fixed;inset:0;z-index:0;background-size:cover;background-position:center;
@@ -75,108 +90,181 @@
   <div id="list"></div>
 </div>
 <div id="left"><canvas id="cv"></canvas></div>
+<div id="ctxmenu"></div>
+<input type="file" id="replaceFile" accept="image/*" style="display:none">
 
 <div id="right">
   <button id="gear" title="设置（F2）">⚙ 设置</button>
-  <h3>导入 / 页面</h3>
-  <input type="file" id="file" accept="image/*" multiple>
-  <span id="info" style="font-size:11px;color:#888"></span>
-  <label><input type="checkbox" id="role"> 特殊页（封面／扉页／后记）</label>
+  <div class="row" style="margin-bottom:8px">
+    <button id="btnUndo" class="sec" style="flex:1" title="撤销 Ctrl+Z">↶ 撤销</button>
+    <button id="btnRedo" class="sec" style="flex:1" title="重做 Ctrl+Shift+Z">↷ 重做</button>
+  </div>
+  <div class="row" style="margin-bottom:4px">
+    <button id="btnSaveProj" class="sec" style="flex:1">💾 存工程</button>
+    <button id="btnOpenProj" class="sec" style="flex:1">📂 开工程</button>
+  </div>
+  <input type="file" id="projFile" accept=".json,application/json" style="display:none">
 
-  <h3>气泡（基础）</h3>
-  <div class="row"><button id="add">＋ 加气泡</button><button id="del" class="sec">删除</button></div>
-  <label>文字</label>
-  <textarea id="txt"></textarea>
-  <label>样式</label>
-  <select id="style">
-    <option value="smooth">圆滑 · 普通对白</option>
-    <option value="star">星形 · 感叹／刺激</option>
-    <option value="tremble">颤音 · 小声</option>
-    <option value="soft">软边 · 心里话</option>
-    <option value="rect">方框 · 系统提示</option>
-  </select>
-  <label>字号 <span id="fsv" class="tag">22</span></label>
-  <input type="range" id="fs" min="12" max="52" value="22">
-  <label>每行字数 <span id="cpv" class="tag">6</span></label>
-  <input type="range" id="cp" min="3" max="16" value="6">
-  <label>左右留白 <span id="pxv" class="tag">26</span></label>
-  <input type="range" id="px" min="2" max="90" value="26">
-  <label>上下留白 <span id="pyv" class="tag">16</span></label>
-  <input type="range" id="py" min="2" max="90" value="16">
-  <label>气泡色 <input type="color" id="fillc" value="#ffffff"> 描边 <input type="color" id="linec" value="#141414"></label>
-
-  <label>调色盘（左键上色 · 双击替换 · 右键删除）</label>
-  <div id="palette" class="palrow"></div>
-  <div class="row" style="margin-top:5px">
-    <button id="pickColor" class="sec" style="font-size:11px;padding:5px 9px">💧 吸管取色</button>
-    <span id="palHint" style="font-size:11px;color:#888"></span>
+  <div id="tabs2">
+    <button data-tab="pane-page" class="on">页面</button>
+    <button data-tab="pane-bubble">气泡</button>
+    <button data-tab="pane-sfx">拟声</button>
+    <button data-tab="pane-cen">遮挡</button>
   </div>
 
-  <label>文字颜色</label>
-  <div class="row">
-    <select id="textMode" style="width:auto;flex:1">
-      <option value="auto">自动（按底色反色）</option>
-      <option value="solid">单色</option>
-      <option value="gradient">渐变</option>
+  <div class="pane" id="pane-bubble">
+    <div class="row"><button id="add">＋ 加气泡</button><button id="del" class="sec">删除</button></div>
+    <label>文字</label>
+    <textarea id="txt"></textarea>
+    <label>样式</label>
+    <select id="style">
+      <option value="smooth">圆滑 · 普通对白</option>
+      <option value="star">星形 · 感叹／刺激</option>
+      <option value="tremble">颤音 · 小声</option>
+      <option value="soft">软边 · 心里话</option>
+      <option value="rect">方框 · 系统提示</option>
     </select>
-    <input type="color" id="textA" value="#111111" title="单色 / 渐变起点">
-    <input type="color" id="textB" value="#5b8cff" title="渐变终点">
-  </div>
-  <label>渐变方向</label>
-  <select id="gradDir">
-    <option value="v">上下</option>
-    <option value="h">左右</option>
-    <option value="d">斜向</option>
-  </select>
-  <label>不透明度 <span id="opv" class="tag">97%</span></label>
-  <input type="range" id="op" min="10" max="100" value="97">
-  <label>描边粗细 <span id="stv" class="tag">3</span></label>
-  <input type="range" id="st" min="1" max="8" value="3">
-  <label><input type="checkbox" id="tail" checked> 带小尖尖</label>
+    <label>字号 <span id="fsv" class="tag">22</span></label>
+    <input type="range" id="fs" min="12" max="52" value="22">
+    <label>每行字数 <span id="cpv" class="tag">6</span></label>
+    <input type="range" id="cp" min="3" max="16" value="6">
+    <label>左右留白 <span id="pxv" class="tag">26</span></label>
+    <input type="range" id="px" min="2" max="90" value="26">
+    <label>上下留白 <span id="pyv" class="tag">16</span></label>
+    <input type="range" id="py" min="2" max="90" value="16">
+    <label>气泡色 <input type="color" id="fillc" value="#ffffff"> 描边 <input type="color" id="linec" value="#141414"></label>
 
-  <h3>特殊参数</h3>
-  <div id="special"></div>
+    <label>调色盘（左键上色 · 双击替换 · 右键删除）</label>
+    <div id="palette" class="palrow"></div>
+    <div class="row" style="margin-top:5px">
+      <button id="pickColor" class="sec" style="font-size:11px;padding:5px 9px">💧 吸管取色</button>
+      <span id="palHint" style="font-size:11px;color:#888"></span>
+    </div>
 
-  <h3>拟声 / 环境音</h3>
-  <div class="row"><button id="addSfx">＋ 加拟声</button><button id="delSfx" class="sec">删除拟声</button></div>
-  <label>文字（可换行）</label>
-  <textarea id="sfxTxt"></textarea>
-  <label>字号 <span id="sfxv" class="tag">40</span></label>
-  <input type="range" id="sfxSize" min="14" max="110" value="40">
-  <label>角度 <span id="sfxrv" class="tag">-8</span></label>
-  <input type="range" id="sfxRot" min="-45" max="45" value="-8">
-  <label>字色 <input type="color" id="sfxFill" value="#ffffff"> 描边 <input type="color" id="sfxLine" value="#141414"></label>
-  <label>拟声颜色模式</label>
-  <div class="row">
-    <select id="sfxMode" style="width:auto;flex:1">
-      <option value="solid">单色</option>
-      <option value="gradient">渐变</option>
+    <label>文字颜色</label>
+    <div class="row">
+      <select id="textMode" style="width:auto;flex:1">
+        <option value="auto">自动（按底色反色）</option>
+        <option value="solid">单色</option>
+        <option value="gradient">渐变</option>
+      </select>
+      <input type="color" id="textA" value="#111111" title="单色 / 渐变起点">
+      <input type="color" id="textB" value="#5b8cff" title="渐变终点">
+    </div>
+    <label>渐变方向</label>
+    <select id="gradDir">
+      <option value="v">上下</option><option value="h">左右</option><option value="d">斜向</option>
     </select>
-    <input type="color" id="sfxA" value="#ffd76a" title="渐变起点">
-    <input type="color" id="sfxB" value="#ff5b5b" title="渐变终点">
-  </div>
-  <label>渐变方向</label>
-  <select id="sfxDir">
-    <option value="h">左右</option>
-    <option value="v">上下</option>
-    <option value="d">斜向</option>
-  </select>
-  <label>描边粗细 <span id="sfxwv" class="tag">6</span></label>
-  <input type="range" id="sfxW" min="0" max="18" value="6">
-  <label>柔光 <span id="sfxgv" class="tag">0</span></label>
-  <input type="range" id="sfxGlow" min="0" max="30" value="0">
-  <label>加括号</label>
-  <select id="sfxSign"><option value="none">不加</option><option value="paren">（ ）</option><option value="bracket">「 」</option></select>
+    <label>不透明度 <span id="opv" class="tag">97%</span></label>
+    <input type="range" id="op" min="10" max="100" value="97">
+    <label>描边粗细 <span id="stv" class="tag">3</span></label>
+    <input type="range" id="st" min="1" max="8" value="3">
+    <label><input type="checkbox" id="tail" checked> 带小尖尖</label>
+    <label><input type="checkbox" id="dashTxt"> 虚线描边</label>
+    <div class="row">
+      <button id="addTail" class="sec" style="flex:1">＋ 加箭头</button>
+      <button id="delTail" class="sec" style="flex:1">删掉末端箭头</button>
+    </div>
+    <label><input type="checkbox" id="vertTxt"> 竖排文字（从右到左）</label>
 
-  <h3>导出</h3>
-  <div class="row">
-    <button id="pickDir">选择导出文件夹</button>
+    <h3>特殊参数</h3>
+    <div id="special"></div>
+
+    <h3>批量</h3>
+    <div class="row">
+      <button id="applyPage" class="sec" style="flex:1">套用样式到本页</button>
+      <button id="applyAll" class="sec" style="flex:1">套用到全部页</button>
+    </div>
   </div>
-  <div class="row"><span id="dirName" style="font-size:11px;color:#888">未选择（默认下载到浏览器下载目录）</span></div>
-  <button id="save">导出当前页</button>
-  <button id="saveAll">导出全部（打包 zip，按页码命名）</button>
-  <button id="mark" class="sec">仅标记</button>
-  <div class="hint">绿点×2 尾巴根部 · 红点尾巴尖 · 拖本体移动</div>
+
+  <div class="pane" id="pane-sfx">
+    <div class="row"><button id="addSfx">＋ 加拟声</button><button id="delSfx" class="sec">删除</button></div>
+    <label>文字（可换行）</label>
+    <textarea id="sfxTxt"></textarea>
+    <label>字号 <span id="sfxv" class="tag">40</span></label>
+    <input type="range" id="sfxSize" min="14" max="110" value="40">
+    <label>角度 <span id="sfxrv" class="tag">-8</span></label>
+    <input type="range" id="sfxRot" min="-45" max="45" value="-8">
+    <label>字色 <input type="color" id="sfxFill" value="#ffffff"> 描边 <input type="color" id="sfxLine" value="#141414"></label>
+    <label>颜色模式</label>
+    <div class="row">
+      <select id="sfxMode" style="width:auto;flex:1">
+        <option value="solid">单色</option><option value="gradient">渐变</option>
+      </select>
+      <input type="color" id="sfxA" value="#ffd76a" title="渐变起点">
+      <input type="color" id="sfxB" value="#ff5b5b" title="渐变终点">
+    </div>
+    <label>渐变方向</label>
+    <select id="sfxDir"><option value="h">左右</option><option value="v">上下</option><option value="d">斜向</option></select>
+    <label>描边粗细 <span id="sfxwv" class="tag">6</span></label>
+    <input type="range" id="sfxW" min="0" max="18" value="6">
+    <label>柔光 <span id="sfxgv" class="tag">0</span></label>
+    <input type="range" id="sfxGlow" min="0" max="30" value="0">
+    <label>加括号</label>
+    <select id="sfxSign"><option value="none">不加</option><option value="paren">（ ）</option><option value="bracket">「 」</option></select>
+  </div>
+
+  <div class="pane" id="pane-cen">
+    <h3>笔刷涂抹</h3>
+    <div class="row">
+      <button id="addBrush">🖌 开始涂抹</button>
+      <button id="delBrush" class="sec">删笔画</button>
+    </div>
+    <label>笔刷类型</label>
+    <select id="brushMode">
+      <option value="mosaic">马赛克</option><option value="glow">圣光棒</option>
+    </select>
+    <label>笔刷大小 <span id="brushSv" class="tag">70</span></label>
+    <input type="range" id="brushSize" min="10" max="240" value="70">
+    <label>圣光颜色 <input type="color" id="glowColor" value="#ffffff"></label>
+    <label>柔边 <span id="glowFv" class="tag">18</span></label>
+    <input type="range" id="glowFeather" min="2" max="60" value="18">
+
+    <h3>矩形遮挡</h3>
+    <div class="row">
+      <button id="addCensor">＋ 加矩形</button>
+      <button id="delCensor" class="sec">删除</button>
+    </div>
+    <label>类型</label>
+    <select id="cenType">
+      <option value="mosaic">马赛克</option><option value="blur">模糊</option><option value="solid">纯色条</option>
+    </select>
+    <label>强度 <span id="cenSv" class="tag">14</span></label>
+    <input type="range" id="cenStrong" min="2" max="60" value="14">
+    <label>颜色（纯色条用） <input type="color" id="cenColor" value="#000000"></label>
+    <label>不透明度 <span id="cenOv" class="tag">100%</span></label>
+    <input type="range" id="cenOp" min="10" max="100" value="100">
+  </div>
+
+  <div class="pane on" id="pane-page">
+    <h3>字体</h3>
+    <label>全局字体（气泡 + 拟声 一起生效）</label>
+    <div class="row">
+      <select id="fontSel" style="flex:1"></select>
+      <button id="scanFonts" class="sec">检测本机字体</button>
+    </div>
+    <div class="row" style="margin-top:5px">
+      <button id="loadFont" class="sec">加载字体文件</button>
+      <input type="file" id="fontFile" accept=".ttf,.otf,.woff,.woff2" style="display:none">
+      <span id="fontHint" style="font-size:11px;color:#888"></span>
+    </div>
+
+    <h3>导入</h3>
+    <input type="file" id="file" accept="image/*" multiple>
+    <span id="info" style="font-size:11px;color:#888"></span>
+    <label><input type="checkbox" id="role"> 特殊页（封面／扉页／后记）</label>
+    <div class="row" style="margin-top:5px">
+      <button id="sortByName" class="sec" style="flex:1">按文件名数字排序</button>
+    </div>
+
+    <h3>导出</h3>
+    <div class="row"><button id="pickDir">选择导出文件夹</button></div>
+    <div class="row"><span id="dirName" style="font-size:11px;color:#888">未选择（默认走下载）</span></div>
+    <button id="save">导出当前页</button>
+    <button id="saveAll">导出全部（zip）</button>
+    <button id="mark" class="sec">仅标记完成</button>
+    <div class="hint">绿点×2 尾巴根部 · 红点尾巴尖 · 拖本体移动</div>
+  </div>
 </div>
 </div>
 
@@ -212,19 +300,48 @@
 
 <script>
 const cv=document.getElementById('cv'), ctx=cv.getContext('2d');
-const FONT='"Microsoft YaHei","Noto Sans SC",sans-serif';
-let items=[], cur=-1, selB=-1, selS=-1, drag=null, view='todo', dirHandle=null, NUM={};
+const DEFAULT_FONT='"Microsoft YaHei","Noto Sans SC",sans-serif';
+let LOCAL_FONTS=[];
+function fontCss(){
+  let f='';
+  try{ f=(typeof SET!=='undefined' && SET.font) ? SET.font : ''; }catch(e){ f=''; }
+  return f ? ('"'+f+'", '+DEFAULT_FONT) : DEFAULT_FONT;
+}
+let items=[], cur=-1, selB=-1, selS=-1, selC=-1, drag=null, view='todo', dirHandle=null, NUM={};
+let BRUSHING=false, BRUSH_SIZE=70, BRUSH_MODE='mosaic', BRUSH_COLOR='#ffffff', BRUSH_FEATHER=18, GUIDE=[], INTERNAL_DRAG=false;
 
-function hexA(h,a){h=(h||'#ffffff').replace('#','');
+function normHex(v){
+  let h=(v||'#ffffff').replace('#','').trim();
+  if(h.length===3) h=h.split('').map(c=>c+c).join('');
+  if(!/^[0-9a-fA-F]{6}$/.test(h)) h='ffffff';
+  return h;
+}
+function hexA(v,a){const h=normHex(v);
   return `rgba(${parseInt(h.substr(0,2),16)},${parseInt(h.substr(2,2),16)},${parseInt(h.substr(4,2),16)},${a})`;}
-function lum(h){h=(h||'#ffffff').replace('#','');
+function lum(v){const h=normHex(v);
   return (0.299*parseInt(h.substr(0,2),16)+0.587*parseInt(h.substr(2,2),16)+0.114*parseInt(h.substr(4,2),16))/255;}
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;
   let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;
   return ((t^t>>>14)>>>0)/4294967296;};}
 
 function metrics(b){
-  ctx.font=`${b.size}px ${FONT}`;
+  ctx.font=`${b.size}px ${fontCss()}`;
+  if(b.vertical){
+    const raw=(b.text||' ').split('\n'), cols=[];
+    raw.forEach(seg=>{
+      let cur='';
+      for(const ch of seg){
+        cur+=ch;
+        if(cur.length>=(b.cpl||6)){ cols.push(cur); cur=''; }
+      }
+      if(cur) cols.push(cur);
+    });
+    if(!cols.length) cols.push('');
+    const colW=b.size*1.12, lineH=b.size*1.15;
+    const w=Math.max(1,cols.length)*colW;
+    const h=Math.max(...cols.map(c=>c.length),1)*lineH;
+    return {lines:cols, vertical:true, colW, lineH, rx:w/2+(b.padX??26), ry:h/2+(b.padY??16)};
+  }
   const maxW=b.size*(b.cpl||6), lines=[];
   (b.text||' ').split('\n').forEach(seg=>{
     let cur='';
@@ -302,50 +419,100 @@ function tracePts(pts){
   for(let i=1;i<pts.length;i++) ctx.lineTo(pts[i][0],pts[i][1]);
   ctx.closePath();
 }
+/* ---------- 多箭头尾巴 ---------- */
+function tailsOf(b){
+  if(b.tail===false) return [];
+  if(!Array.isArray(b.tails)) b.tails=[{tx:b.tx,ty:b.ty,a1:b.a1,a2:b.a2}];
+  return b.tails;
+}
+function tailBasePts(b,t){
+  const pts=outlinePoints(b);
+  const t1=rayHit(pts,b.x,b.y,t.a1), t2=rayHit(pts,b.x,b.y,t.a2);
+  return [{x:b.x+Math.cos(t.a1)*t1,y:b.y+Math.sin(t.a1)*t1},
+          {x:b.x+Math.cos(t.a2)*t2,y:b.y+Math.sin(t.a2)*t2}];
+}
 function drawBubble(b,isSel){
   const pts=outlinePoints(b);
-  const withTail=b.tail!==false;
-  const [p1,p2]=basePts(b);
+  const tails=tailsOf(b);
   ctx.save();
   ctx.lineJoin='round'; ctx.lineCap='round';
+  // 气泡填充
   tracePts(pts); ctx.fillStyle=hexA(b.fill,(b.op??97)/100); ctx.fill();
-  if(withTail){ctx.beginPath();ctx.moveTo(p1.x,p1.y);ctx.lineTo(b.tx,b.ty);ctx.lineTo(p2.x,p2.y);ctx.closePath();ctx.fill();}
+  // 尾巴填充
+  const bases=tails.map(t=>tailBasePts(b,t));
+  tails.forEach((t,ti)=>{
+    const [p1,p2]=bases[ti];
+    ctx.beginPath(); ctx.moveTo(p1.x,p1.y); ctx.lineTo(t.tx,t.ty); ctx.lineTo(p2.x,p2.y); ctx.closePath(); ctx.fill();
+  });
+  // 描边设置
   ctx.lineWidth=b.stroke??3;
   ctx.strokeStyle=isSel?'#2d6cdf':(b.line||'#141414');
-  if(withTail){
-    let i1=0,i2=0,d1=1e9,d2=1e9;
-    for(let i=0;i<pts.length;i++){
-      const a=Math.atan2(pts[i][1]-b.y,pts[i][0]-b.x);
-      const e1=Math.abs(((a-b.a1+Math.PI*3)%(Math.PI*2))-Math.PI);
-      const e2=Math.abs(((a-b.a2+Math.PI*3)%(Math.PI*2))-Math.PI);
-      if(e1<d1){d1=e1;i1=i;} if(e2<d2){d2=e2;i2=i;}
+  if(b.dash){ const dash=Math.max(6,b.stroke*2.6), gapd=Math.max(4,b.stroke*1.7); ctx.setLineDash([dash,gapd]); }
+  // 轮廓：跳过所有尾巴根部之间的短弧
+  const L=pts.length;
+  if(tails.length){
+    const skip=new Array(L).fill(false);
+    bases.forEach(([p1,p2],ti)=>{
+      const t=tails[ti];
+      let i1=0,i2=0,d1=1e9,d2=1e9;
+      for(let k=0;k<L;k++){
+        const a=Math.atan2(pts[k][1]-b.y,pts[k][0]-b.x);
+        const e1=Math.abs(((a-t.a1+Math.PI*3)%(Math.PI*2))-Math.PI);
+        const e2=Math.abs(((a-t.a2+Math.PI*3)%(Math.PI*2))-Math.PI);
+        if(e1<d1){d1=e1;i1=k;} if(e2<d2){d2=e2;i2=k;}
+      }
+      const fwd=(i2-i1+L)%L, bwd=(i1-i2+L)%L;
+      if(fwd<=bwd){
+        for(let k=0;k<fwd;k++) skip[(i1+k)%L]=true;
+      } else {
+        for(let k=0;k<bwd;k++) skip[(i2+k)%L]=true;
+      }
+    });
+    // 分段描边
+    let run=null;
+    for(let k=0;k<L;k++){
+      if(skip[k]){
+        if(run){ strokeRun(run); run=null; }
+      } else {
+        if(!run) run=[pts[k]];
+        run.push(pts[(k+1)%L]);
+      }
     }
-    const L=pts.length, fwd=(i2-i1+L)%L, bwd=(i1-i2+L)%L, step=(fwd>=bwd)?1:-1;
-    ctx.beginPath(); ctx.moveTo(pts[i1][0],pts[i1][1]);
-    let i=i1,g=0;
-    while(i!==i2&&g++<L+2){i=(i+step+L)%L;ctx.lineTo(pts[i][0],pts[i][1]);}
-    ctx.lineTo(b.tx,b.ty); ctx.closePath(); ctx.stroke();
-  } else { tracePts(pts); ctx.stroke(); }
+    if(run) strokeRun(run);
+    // 尾巴两条边
+    tails.forEach((t,ti)=>{
+      const [p1,p2]=bases[ti];
+      ctx.beginPath(); ctx.moveTo(p1.x,p1.y); ctx.lineTo(t.tx,t.ty); ctx.lineTo(p2.x,p2.y); ctx.stroke();
+    });
+  } else {
+    tracePts(pts); ctx.stroke();
+  }
+  if(b.dash) ctx.setLineDash([]);
   if((b.style||'')==='tremble'){
     const {rx,ry}=metrics(b), dens=b.tdense??64, len=b.tlen??14;
     ctx.beginPath();
     for(let i=0;i<dens;i++){
-      const a=i/dens*Math.PI*2, c=Math.cos(a), s=Math.sin(a), k=0.7+0.3*Math.sin(i*1.7);
-      ctx.moveTo(b.x+(rx+2)*c,b.y+(ry+2)*s);
-      ctx.lineTo(b.x+(rx+2+len*k)*c,b.y+(ry+2+len*k)*s);
+      const a=i/dens*Math.PI*2, c=Math.cos(a), s2=Math.sin(a), k=0.7+0.3*Math.sin(i*1.7);
+      ctx.moveTo(b.x+(rx+2)*c,b.y+(ry+2)*s2);
+      ctx.lineTo(b.x+(rx+2+len*k)*c,b.y+(ry+2+len*k)*s2);
     }
     ctx.stroke();
   }
   ctx.restore();
 }
+function strokeRun(run){
+  if(!run||run.length<2) return;
+  ctx.beginPath(); ctx.moveTo(run[0][0],run[0][1]);
+  for(let k=1;k<run.length;k++) ctx.lineTo(run[k][0],run[k][1]);
+  ctx.stroke();
+}
 function textPaint(b, lines, lh){
   const mode=b.textMode||'auto';
   if(mode==='solid') return b.textA||'#111111';
   if(mode==='gradient'){
-    // 按“文字块”的实际范围算渐变，而不是气泡半径
-    const lh=b.size*1.55;
-    const tw=Math.max(...lines.map(l=>ctx.measureText(l).width), b.size);
-    const th=Math.max(1,lines.length)*lh;
+    const mm=metrics(b);
+    const tw = mm.vertical ? mm.rx*1.6 : Math.max(...lines.map(l=>ctx.measureText(l).width), b.size);
+    const th = mm.vertical ? mm.ry*1.6 : Math.max(1,lines.length)*b.size*1.55;
     const dir=b.gradDir||'v';
     let x0=b.x, y0=b.y, x1=b.x, y1=b.y;
     if(dir==='h'){ x0=b.x-tw/2; x1=b.x+tw/2; }
@@ -358,18 +525,137 @@ function textPaint(b, lines, lh){
   }
   return lum(b.fill)>0.55?'#111':'#fff';
 }
+/* ---------- 打码 / 遮挡 ---------- */
+function mosaicLayer(it, blk){
+  if(it._mos && it._mosKey===blk) return it._mos;
+  const c=document.createElement('canvas');
+  c.width=Math.max(1, Math.round(it.img.width/blk));
+  c.height=Math.max(1, Math.round(it.img.height/blk));
+  c.getContext('2d').drawImage(it.img, 0,0, c.width, c.height);
+  it._mos=c; it._mosKey=blk;
+  return c;
+}
+function brushPath(pts, r){
+  ctx.beginPath();
+  if(pts.length===1){ ctx.arc(pts[0].x, pts[0].y, Math.max(1,r), 0, Math.PI*2); return; }
+  ctx.lineWidth=Math.max(1, r*2); ctx.lineCap='round'; ctx.lineJoin='round';
+  ctx.moveTo(pts[0].x, pts[0].y);
+  for(let i=1;i<pts.length;i++) ctx.lineTo(pts[i].x, pts[i].y);
+  if(pts.length===2) ctx.lineTo(pts[1].x+0.01, pts[1].y);
+}
+function drawGlowBrush(c, isSel){
+  const pts=c.points||[];
+  if(!pts.length) return;
+  const r=(c.size||70)/2;
+  const col=c.color||'#ffffff';
+  const feather=Math.max(1, c.feather||18);
+  ctx.save();
+  // 外圈柔光
+  ctx.globalAlpha=(c.op??100)/100 * 0.85;
+  ctx.filter=`blur(${feather}px)`;
+  ctx.strokeStyle=col; ctx.fillStyle=col;
+  ctx.lineCap='round'; ctx.lineJoin='round';
+  brushPath(pts, r*1.15);
+  if(pts.length===1) ctx.fill(); else ctx.stroke();
+  // 内芯
+  ctx.filter='none';
+  ctx.globalAlpha=(c.op??100)/100;
+  brushPath(pts, r*0.72);
+  if(pts.length===1) ctx.fill(); else ctx.stroke();
+  ctx.restore();
+}
+function drawBrushCensor(it, c, isSel){
+  const pts=c.points||[];
+  if(!pts.length) return;
+  const r=(c.size||70)/2;
+  ctx.save();
+  if((c.mode||'mosaic')==='glow'){
+    drawGlowBrush(c, isSel);
+  } else {
+    const blk=Math.max(2,c.strength||14);
+    const mos=mosaicLayer(it, blk);
+    ctx.beginPath();
+    for(const p of pts){ ctx.moveTo(p.x+r, p.y); ctx.arc(p.x, p.y, r, 0, Math.PI*2); }
+    ctx.clip();
+    ctx.globalAlpha=(c.op??100)/100;
+    ctx.imageSmoothingEnabled=false;
+    ctx.drawImage(mos, 0,0,mos.width,mos.height, 0,0,it.img.width,it.img.height);
+    ctx.imageSmoothingEnabled=true;
+    ctx.globalAlpha=1;
+  }
+  ctx.restore();
+  if(isSel){
+    ctx.save();
+    ctx.strokeStyle='#2d6cdf'; ctx.lineWidth=2; ctx.setLineDash([7,5]);
+    ctx.beginPath();
+    for(const p of pts){ ctx.moveTo(p.x+r,p.y); ctx.arc(p.x,p.y,r,0,Math.PI*2); }
+    ctx.stroke(); ctx.setLineDash([]);
+    ctx.restore();
+  }
+}
+function drawCensor(it, c, isSel){
+  if((c.type||'')==='brush'){ drawBrushCensor(it,c,isSel); return; }
+  const {x,y,w,h}=c;
+  const type=c.type||'mosaic';
+  const op=(c.op??100)/100;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(x,y,w,h); ctx.clip();
+  if(type==='mosaic'){
+    const blk=Math.max(2, c.strength||14);
+    const tw=Math.max(1, Math.round(w/blk)), th=Math.max(1, Math.round(h/blk));
+    const tmp=document.createElement('canvas');
+    tmp.width=tw; tmp.height=th;
+    const g=tmp.getContext('2d');
+    g.drawImage(it.img, x,y,w,h, 0,0,tw,th);
+    ctx.globalAlpha=op;
+    ctx.imageSmoothingEnabled=false;
+    ctx.drawImage(tmp, 0,0,tw,th, x,y,w,h);
+    ctx.imageSmoothingEnabled=true;
+    ctx.globalAlpha=1;
+  } else if(type==='blur'){
+    ctx.globalAlpha=op;
+    ctx.filter=`blur(${Math.max(1,(c.strength||14)/2)}px)`;
+    ctx.drawImage(it.img, 0,0);
+    ctx.filter='none';
+    ctx.globalAlpha=1;
+  } else {
+    ctx.globalAlpha=op;
+    ctx.fillStyle=c.color||'#000000';
+    ctx.fillRect(x,y,w,h);
+    ctx.globalAlpha=1;
+  }
+  ctx.restore();
+  if(isSel){
+    ctx.save();
+    ctx.strokeStyle='#2d6cdf'; ctx.lineWidth=2; ctx.setLineDash([7,5]);
+    ctx.strokeRect(x,y,w,h); ctx.setLineDash([]);
+    ctx.fillStyle='#2d6cdf';
+    [[x,y],[x+w,y],[x,y+h],[x+w,y+h]].forEach(([px,py])=>{ ctx.fillRect(px-5,py-5,10,10); });
+    ctx.restore();
+  }
+}
 function drawText(b){
-  const {lines}=metrics(b);
-  ctx.save(); ctx.font=`${b.size}px ${FONT}`;
+  const m=metrics(b);
+  const lines=m.lines;
+  ctx.save(); ctx.font=`${b.size}px ${fontCss()}`;
   ctx.fillStyle=textPaint(b, lines, b.size*1.55);
   ctx.textAlign='center'; ctx.textBaseline='middle';
-  const lh=b.size*1.55; let y=b.y-(lines.length-1)*lh/2;
-  lines.forEach(l=>{ctx.fillText(l,b.x,y); y+=lh;});
+  if(m.vertical){
+    const cols=lines, colW=m.colW, lineH=m.lineH, total=cols.length;
+    cols.forEach((col,i)=>{
+      const x=b.x + (total-1)/2*colW - i*colW;
+      const startY=b.y - (col.length-1)/2*lineH;
+      [...col].forEach((ch,j)=>ctx.fillText(ch, x, startY+j*lineH));
+    });
+  } else {
+    const lh=b.size*1.55; let y=b.y-(lines.length-1)*lh/2;
+    lines.forEach(l=>{ctx.fillText(l,b.x,y); y+=lh;});
+  }
   ctx.restore();
 }
 function sfxBox(s){
   if(s.size==null||!isFinite(s.size)) s.size=40;
-  ctx.font=`${s.size}px ${FONT}`;
+  ctx.font=`${s.size}px ${fontCss()}`;
   let t=s.text||'';
   if(s.sign==='paren') t='（'+t+'）'; else if(s.sign==='bracket') t='「'+t+'」';
   const lines=t.split('\n');
@@ -381,7 +667,7 @@ function drawSfx(s,isSel){
   const {lines,w,h,t}=sfxBox(s);
   ctx.save();
   ctx.translate(s.x,s.y); ctx.rotate((s.rot||0)*Math.PI/180);
-  ctx.font=`${s.size}px ${FONT}`;
+  ctx.font=`${s.size}px ${fontCss()}`;
   ctx.textAlign='center'; ctx.textBaseline='middle';
   ctx.lineJoin='round';
   const lh=s.size*1.15;
@@ -431,10 +717,26 @@ function draw(){
   it.bubbles.forEach((b,i)=>drawBubble(b,i===selB));
   it.bubbles.forEach(drawText);
   (it.sfx||[]).forEach((s,i)=>drawSfx(s,i===selS));
-  if(selB>=0&&it.bubbles[selB]&&it.bubbles[selB].tail!==false){
-    const b=it.bubbles[selB],[p1,p2]=basePts(b);
-    handle(p1,'#3ad07a','#0a3'); handle(p2,'#3ad07a','#0a3');
-    handle({x:b.tx,y:b.ty},'#ff5b5b','#a00');
+  (it.censor||[]).forEach((c,i)=>drawCensor(it,c,i===selC));
+  if(selB>=0&&it.bubbles[selB]){
+    const b=it.bubbles[selB], tails=tailsOf(b);
+    tails.forEach(t=>{
+      const [p1,p2]=tailBasePts(b,t);
+      handle(p1,'#3ad07a','#0a3'); handle(p2,'#3ad07a','#0a3');
+      handle({x:t.tx,y:t.ty},'#ff5b5b','#a00');
+    });
+  }
+  if(GUIDE.length){
+    ctx.save();
+    ctx.strokeStyle='#ff4d94'; ctx.lineWidth=1.5; ctx.setLineDash([8,6]);
+    GUIDE.forEach(g=>{
+      ctx.beginPath();
+      if(g.type==='v'){ ctx.moveTo(g.v,0); ctx.lineTo(g.v,cv.height); }
+      else { ctx.moveTo(0,g.v); ctx.lineTo(cv.width,g.v); }
+      ctx.stroke();
+    });
+    ctx.setLineDash([]);
+    ctx.restore();
   }
 }
 
@@ -498,6 +800,110 @@ function computeNumbers(){
   return num;
 }
 const ROLE_LABEL={page:'',cover:'封',title:'扉',after:'后'};
+/* ---------- 缩略图右键菜单 ---------- */
+let CTXIDX=-1;
+const menuEl=()=>document.getElementById('ctxmenu');
+function closeCtx(){ const m=menuEl(); if(m){ m.style.display='none'; m.innerHTML=''; } }
+function showCtx(x,y,idx){
+  const m=menuEl(); if(!m) return;
+  CTXIDX=idx;
+  const it=items[idx]; if(!it) return;
+  const num=NUM[idx]||'';
+  const rows=[
+    {t:(it.special?'取消特殊页':'设为特殊页'), f:()=>{it.special=!it.special;renderList();}},
+    {t:(it.done?'取消已完成':'标记为已完成'), f:()=>{it.done=!it.done;renderList();}},
+    {sep:1},
+    {t:'上移一位', f:()=>moveItem(idx,-1)},
+    {t:'下移一位', f:()=>moveItem(idx,1)},
+    {sep:1},
+    {t:'替换图片（保留气泡）', f:()=>pickReplace(idx)},
+    {t:'复制排版到下一页', f:()=>copyLayout(idx)},
+    {t:'清空这一页的排版', f:()=>clearLayout(idx)},
+    {t:'只导出这一页', f:()=>{ cur=idx; selB=-1; selS=-1; sync(); draw(); document.getElementById('save').click(); }},
+    {sep:1},
+    {t:'删除这一页…', danger:1, f:()=>confirmDelete(idx)}
+  ];
+  m.innerHTML=`<div class="ttl">第 ${num||'?'} 页 · ${it.name}</div>`;
+  rows.forEach(r=>{
+    if(r.sep){ const d=document.createElement('div'); d.className='sep'; m.appendChild(d); return; }
+    const d=document.createElement('div');
+    d.className='mi'+(r.danger?' danger':'');
+    d.textContent=r.t;
+    d.onclick=()=>{ closeCtx(); r.f(); };
+    m.appendChild(d);
+  });
+  m.style.display='block';
+  const w=m.offsetWidth, h=m.offsetHeight;
+  m.style.left=Math.min(x, window.innerWidth-w-8)+'px';
+  m.style.top=Math.min(y, window.innerHeight-h-8)+'px';
+}
+function moveItem(idx,delta){
+  const to=idx+delta;
+  if(to<0||to>=items.length) return;
+  pushUndo();
+  const [m]=items.splice(idx,1);
+  items.splice(to,0,m);
+  if(cur===idx) cur=to; else if(cur===to) cur=idx;
+  renderList(); draw();
+}
+function confirmDelete(idx){
+  const m=menuEl(); const it=items[idx]; if(!it) return;
+  m.innerHTML=`<div class="ttl">确定删除「${it.name}」？<br>这页排好的气泡会一起删掉</div>`;
+  const yes=document.createElement('div'); yes.className='mi danger'; yes.textContent='删除';
+  yes.onclick=()=>{ closeCtx(); removeItem(idx); };
+  const no=document.createElement('div'); no.className='mi'; no.textContent='取消';
+  no.onclick=closeCtx;
+  m.appendChild(yes); m.appendChild(no);
+  m.style.display='block';
+}
+function removeItem(idx){
+  pushUndo();
+  items.splice(idx,1);
+  if(!items.length){ cur=-1; selB=-1; selS=-1; }
+  else if(idx<cur) cur--;
+  else if(cur>=items.length) cur=items.length-1;
+  renderList(); sync(); draw();
+}
+function copyLayout(idx){
+  const src=items[idx], dst=items[idx+1];
+  if(!dst){ alert('这是最后一页，没有下一页可复制'); return; }
+  pushUndo();
+  dst.bubbles=JSON.parse(JSON.stringify(src.bubbles||[]));
+  dst.sfx=JSON.parse(JSON.stringify(src.sfx||[]));
+  dst.censor=JSON.parse(JSON.stringify(src.censor||[]));
+  dst.bubbles.forEach(b=>{ b.seed=Math.random()*9999; });
+  cur=idx+1; selB=-1; selS=-1; renderList(); sync(); draw();
+}
+function clearLayout(idx){
+  const it=items[idx];
+  if(!it) return;
+  pushUndo();
+  it.bubbles=[]; it.sfx=[]; it.censor=[];
+  if(idx===cur){ selB=-1; selS=-1; }
+  renderList(); sync(); draw();
+}
+let REPLACE_IDX=-1;
+function pickReplace(idx){
+  REPLACE_IDX=idx;
+  const inp=document.getElementById('replaceFile');
+  inp.value=''; inp.click();
+}
+document.getElementById('replaceFile').onchange=e=>{
+  const f=e.target.files[0]; if(!f||REPLACE_IDX<0) return;
+  const url=URL.createObjectURL(f);
+  const im=new Image();
+  im.onload=()=>{
+    const it=items[REPLACE_IDX];
+    if(it){ it.url=url; it.img=im; it.name=f.name.replace(/\.[^.]+$/,''); }
+    renderList(); sync(); draw();
+  };
+  im.src=url;
+};
+document.addEventListener('mousedown',(ev)=>{
+  const m=menuEl();
+  if(m && m.style.display==='block' && !m.contains(ev.target)) closeCtx();
+});
+window.addEventListener('scroll',closeCtx,true);
 function renderList(){
   NUM=computeNumbers();
   const list=document.getElementById('list'); list.innerHTML='';
@@ -507,16 +913,24 @@ function renderList(){
     d.className='thumb'+(i===cur?' sel':'')+(it.done?' done':'');
     d.draggable=true;
     const num=NUM[i]||'';
-    d.innerHTML=`<img src="${it.url}">
+    d.innerHTML=`<img src="${it.url}" draggable="false">
       <div class="pn">${it.special?'':num}</div>
       <div class="role">${it.special?'特':''}</div>
       <span>${it.name}</span>`;
     d.onclick=()=>{cur=i;selB=-1;selS=-1;sync();draw();renderList();};
-    d.ondragstart=e=>e.dataTransfer.setData('text/plain',i);
+    d.oncontextmenu=(ev)=>{ ev.preventDefault(); cur=i; selB=-1; selS=-1; sync(); draw(); renderList(); showCtx(ev.clientX,ev.clientY,i); };
+    d.ondragstart=e=>{ INTERNAL_DRAG=true; e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain',String(i)); };
+    d.ondragend=()=>{ INTERNAL_DRAG=false; };
     d.ondragover=e=>e.preventDefault();
-    d.ondrop=e=>{e.preventDefault();const from=+e.dataTransfer.getData('text/plain');
-      if(from===i)return;const [m]=items.splice(from,1);items.splice(i,0,m);
-      cur=items.indexOf(m);renderList();draw();};
+    d.ondrop=e=>{
+      e.preventDefault(); e.stopPropagation();
+      const raw=e.dataTransfer.getData('text/plain');
+      const from=parseInt(raw,10);
+      INTERNAL_DRAG=false;
+      if(isNaN(from)||from===i) return;
+      const [m]=items.splice(from,1); items.splice(i,0,m);
+      cur=items.indexOf(m); renderList(); draw();
+    };
     list.appendChild(d);
   });
   document.getElementById('tabTodo').className=view==='todo'?'on':'';
@@ -525,13 +939,53 @@ function renderList(){
 document.getElementById('tabTodo').onclick=()=>{view='todo';renderList();};
 document.getElementById('tabDone').onclick=()=>{view='done';renderList();};
 
-document.getElementById('file').onchange=e=>{
-  [...e.target.files].forEach(f=>{
+/* ---------- 拖入图片直接导入 ---------- */
+function importFiles(files){
+  const arr=[...files].filter(f=>f.type && f.type.startsWith('image/'));
+  if(!arr.length) return;
+  let pending=arr.length;
+  arr.forEach(f=>{
     const url=URL.createObjectURL(f), im=new Image();
-    im.onload=()=>{items.push({name:f.name.replace(/\.png$/i,''),url,img:im,bubbles:[],sfx:[],done:false,role:'page'});
-      if(cur<0)cur=items.length-1;renderList();sync();draw();};
+    im.onload=()=>{
+      items.push({name:f.name.replace(/\.[^.]+$/,''), url, img:im, bubbles:[], sfx:[], censor:[], done:false, special:false});
+      pending--;
+      if(pending<=0){
+        items.sort((x,y)=>natCmp(x.name,y.name));
+        if(cur<0) cur=items.length-1;
+        renderList(); sync(); draw();
+      } else {
+        renderList(); draw();
+      }
+    };
     im.src=url;
   });
+  toast('已导入 '+arr.length+' 张，已按文件名排序');
+}
+['cv','left','list'].forEach(id=>{
+  const el=document.getElementById(id);
+  if(!el) return;
+  el.addEventListener('dragover', e=>{
+    e.preventDefault();
+    if(INTERNAL_DRAG) return;
+    const dt=e.dataTransfer;
+    if(dt && dt.types && Array.prototype.indexOf.call(dt.types,'Files')>=0){
+      dt.dropEffect='copy';
+      el.style.outline='2px dashed var(--accent)';
+    }
+  });
+  el.addEventListener('dragleave', ()=>{ el.style.outline=''; });
+  el.addEventListener('drop', e=>{
+    e.preventDefault(); el.style.outline='';
+    if(INTERNAL_DRAG){ INTERNAL_DRAG=false; return; }        // 内部排序拖拽，忽略
+    const dt=e.dataTransfer;
+    if(!dt) return;
+    const isFiles = dt.types && Array.prototype.indexOf.call(dt.types,'Files')>=0;
+    if(isFiles && dt.files && dt.files.length){ importFiles(dt.files); }
+  });
+});
+document.getElementById('file').onchange=e=>{
+  if(e.target.files && e.target.files.length) importFiles(e.target.files);
+  e.target.value='';
 };
 
 function curItem(){return items[cur];}
@@ -550,6 +1004,8 @@ function sync(){
     el('op').value=b.op??97; el('opv').textContent=(b.op??97)+'%';
     el('st').value=b.stroke??3; el('stv').textContent=b.stroke??3;
     el('style').value=b.style||'smooth'; el('tail').checked=b.tail!==false;
+    el('vertTxt').checked=!!b.vertical;
+    el('dashTxt').checked=!!b.dash;
     el('fillc').value=b.fill||'#ffffff'; el('linec').value=b.line||'#141414';
     el('textMode').value=b.textMode||'auto';
     el('textA').value=b.textA||'#111111';
@@ -559,6 +1015,20 @@ function sync(){
     el('textB').disabled=(el('textMode').value!=='gradient');
     el('gradDir').disabled=(el('textMode').value!=='gradient');
     buildSpecial();
+  }
+  if(it&&selC>=0 && it.censor && it.censor[selC] && it.censor[selC].type==='brush'){
+    const bc=it.censor[selC];
+    el('brushMode').value=bc.mode||'mosaic';
+    el('brushSize').value=bc.size||70; el('brushSv').textContent=bc.size||70;
+    el('glowColor').value=bc.color||'#ffffff';
+    el('glowFeather').value=bc.feather||18; el('glowFv').textContent=bc.feather||18;
+  }
+  if(it&&selC>=0 && it.censor && it.censor[selC]){
+    const c=it.censor[selC];
+    el('cenType').value=c.type||'mosaic';
+    el('cenStrong').value=c.strength||14; el('cenSv').textContent=c.strength||14;
+    el('cenColor').value=c.color||'#000000';
+    el('cenOp').value=c.op??100; el('cenOv').textContent=(c.op??100)+'%';
   }
   if(it&&selS>=0){
     const s=it.sfx[selS];
@@ -585,6 +1055,17 @@ cv.onmousedown=e=>{
   const it=curItem(); if(!it)return;
   if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
   const p=pos(e);
+  const SNAP_BEFORE=snap();   // 拖动/修改前留底，实际操作成立后再 push
+  if(BRUSHING){
+    pushUndo();
+    it.censor=it.censor||[];
+    it.censor.push({type:'brush', mode:BRUSH_MODE, points:[{x:p.x,y:p.y}], size:BRUSH_SIZE,
+      strength:14, op:100, color:BRUSH_COLOR, feather:BRUSH_FEATHER});
+    selC=it.censor.length-1; selB=-1; selS=-1;
+    drag={mode:'brush'};
+    draw();
+    return;
+  }
   if(PICKING){
     const c=sampleImageColor(p.x,p.y);
     if(c){ applyColorTo(ACTIVE_COLOR,c); palHint('取到 '+c); }
@@ -593,11 +1074,14 @@ cv.onmousedown=e=>{
     if(pb){ pb.style.background=''; pb.textContent='💧 吸管取色'; }
     return;
   }
-  if(selB>=0&&it.bubbles[selB]&&it.bubbles[selB].tail!==false){
-    const b=it.bubbles[selB],[p1,p2]=basePts(b);
-    if(Math.hypot(p.x-p1.x,p.y-p1.y)<18){drag={mode:'a1'};return;}
-    if(Math.hypot(p.x-p2.x,p.y-p2.y)<18){drag={mode:'a2'};return;}
-    if(Math.hypot(p.x-b.tx,p.y-b.ty)<18){drag={mode:'tip'};return;}
+  if(selB>=0&&it.bubbles[selB]){
+    const b=it.bubbles[selB], tails=tailsOf(b);
+    for(let ti=0;ti<tails.length;ti++){
+      const t=tails[ti], [p1,p2]=tailBasePts(b,t);
+      if(Math.hypot(p.x-p1.x,p.y-p1.y)<18){drag={mode:'a1',ti};return;}
+      if(Math.hypot(p.x-p2.x,p.y-p2.y)<18){drag={mode:'a2',ti};return;}
+      if(Math.hypot(p.x-t.tx,p.y-t.ty)<18){drag={mode:'tip',ti};return;}
+    }
   }
   if(selS>=0){
     const s2=it.sfx[selS];
@@ -610,10 +1094,34 @@ cv.onmousedown=e=>{
       drag={mode:'sfxscale', d0:Math.max(20,Math.hypot(lx,ly)), s0:s2.size}; return;
     }
   }
+  // 拖动前记一次快照（只记一次，用 flag 防止同一次拖动重复）
+  // 遮挡：先看四角，再看内部
+  if(selC>=0 && it.censor && it.censor[selC]){
+    const c=it.censor[selC];
+    const corners=[[c.x,c.y,'nw'],[c.x+c.w,c.y,'ne'],[c.x,c.y+c.h,'sw'],[c.x+c.w,c.y+c.h,'se']];
+    for(const [cx,cy,mode] of corners){
+      if(Math.hypot(p.x-cx,p.y-cy)<16){ drag={mode:'censorResize',handle:mode,ox:c.x,oy:c.y,ow:c.w,oh:c.h}; return; }
+    }
+  }
+  for(let i=(it.censor||[]).length-1;i>=0;i--){
+    const c=it.censor[i];
+    if(c.type==='brush'){
+      const rr=(c.size||70)/2+4;
+      const hit=(c.points||[]).some(q=>Math.hypot(p.x-q.x,p.y-q.y)<=rr);
+      if(hit){ selC=i; selB=-1; selS=-1; sync(); draw(); return; }
+      continue;
+    }
+    if(p.x>=c.x&&p.x<=c.x+c.w&&p.y>=c.y&&p.y<=c.y+c.h){
+      selC=i; selB=-1; selS=-1;
+      drag={mode:'censorMove',px:p.x,py:p.y,ox:c.x,oy:c.y};
+      sync(); draw(); return;
+    }
+  }
+  selC=-1;
   selB=-1; selS=-1;
   for(let i=(it.sfx||[]).length-1;i>=0;i--){
     const s=it.sfx[i];
-    ctx.font=`${s.size}px ${FONT}`;
+    ctx.font=`${s.size}px ${fontCss()}`;
     const w=ctx.measureText(s.text||'').width+20, h=(s.size||40)*1.4;
     if(Math.abs(p.x-s.x)<w/2+10 && Math.abs(p.y-s.y)<h/2+10){
       selS=i; drag={mode:'sfxmove',px:p.x,py:p.y,ox:s.x,oy:s.y}; sync(); draw(); return;
@@ -624,16 +1132,51 @@ cv.onmousedown=e=>{
     if(Math.abs(p.x-it.bubbles[i].x)<rx&&Math.abs(p.y-it.bubbles[i].y)<ry){
       selB=i;drag={mode:'move',px:p.x,py:p.y,ox:it.bubbles[i].x,oy:it.bubbles[i].y};break;}
   }
+  if(drag){ UNDO.push(SNAP_BEFORE); if(UNDO.length>UNDO_MAX) UNDO.shift(); REDO.length=0; }
   sync(); draw();
 };
 cv.onmousemove=e=>{
   const it=curItem(); if(!drag||!it)return;
   const p=pos(e);
-  if(drag.mode==='move'&&selB>=0){const b=it.bubbles[selB];b.x=drag.ox+(p.x-drag.px);b.y=drag.oy+(p.y-drag.py);}
-  else if(drag.mode==='a1'&&selB>=0){const b=it.bubbles[selB];b.a1=Math.atan2(p.y-b.y,p.x-b.x);}
-  else if(drag.mode==='a2'&&selB>=0){const b=it.bubbles[selB];b.a2=Math.atan2(p.y-b.y,p.x-b.x);}
-  else if(drag.mode==='tip'&&selB>=0){const b=it.bubbles[selB];b.tx=p.x;b.ty=p.y;}
+  if(drag.mode==='move'&&selB>=0){
+    const b=it.bubbles[selB];
+    let nx=drag.ox+(p.x-drag.px), ny=drag.oy+(p.y-drag.py);
+    const W=cv.width, H=cv.height, SNAP=9, {rx,ry}=metrics(b);
+    GUIDE.length=0;
+    if(Math.abs(nx-W/2)<SNAP){ nx=W/2; GUIDE.push({type:'v',v:W/2}); }
+    if(Math.abs(ny-H/2)<SNAP){ ny=H/2; GUIDE.push({type:'h',v:H/2}); }
+    const mx=W*0.06, my=H*0.05;
+    if(Math.abs((nx-rx)-mx)<SNAP){ nx=mx+rx; GUIDE.push({type:'v',v:mx}); }
+    if(Math.abs((nx+rx)-(W-mx))<SNAP){ nx=W-mx-rx; GUIDE.push({type:'v',v:W-mx}); }
+    if(Math.abs((ny-ry)-my)<SNAP){ ny=my+ry; GUIDE.push({type:'h',v:my}); }
+    b.x=nx; b.y=ny;
+  }
+  else if((drag.mode==='a1'||drag.mode==='a2'||drag.mode==='tip')&&selB>=0){
+    const b=it.bubbles[selB], tails=tailsOf(b), t=tails[drag.ti||0];
+    if(!t) return;
+    if(drag.mode==='a1') t.a1=Math.atan2(p.y-b.y,p.x-b.x);
+    else if(drag.mode==='a2') t.a2=Math.atan2(p.y-b.y,p.x-b.x);
+    else { t.tx=p.x; t.ty=p.y; }
+  }
   else if(drag.mode==='sfxmove'&&selS>=0){const s=it.sfx[selS];s.x=drag.ox+(p.x-drag.px);s.y=drag.oy+(p.y-drag.py);}
+  else if(drag.mode==='brush'&&selC>=0){
+    const c=it.censor[selC];
+    if(!c.points) c.points=[];
+    const last=c.points[c.points.length-1];
+    if(!last || Math.hypot(p.x-last.x,p.y-last.y) > Math.max(3,(c.size||70)*0.18)){
+      c.points.push({x:p.x,y:p.y});
+    }
+  }
+  else if(drag.mode==='censorMove'&&selC>=0){const c=it.censor[selC];c.x=drag.ox+(p.x-drag.px);c.y=drag.oy+(p.y-drag.py);}
+  else if(drag.mode==='censorResize'&&selC>=0){
+    const c=it.censor[selC], h=drag.handle;
+    let x=drag.ox,y=drag.oy,w=drag.ow,hh=drag.oh;
+    if(h.includes('w')){ const nx=Math.min(p.x, x+w-12); w = x+w-nx; x=nx; }
+    if(h.includes('e')){ w = Math.max(12, p.x-x); }
+    if(h.includes('n')){ const ny=Math.min(p.y, y+hh-12); hh = y+hh-ny; y=ny; }
+    if(h.includes('s')){ hh = Math.max(12, p.y-y); }
+    c.x=x; c.y=y; c.w=w; c.h=hh;
+  }
   else if(drag.mode==='sfxrot'&&selS>=0){
     const s=it.sfx[selS];
     s.rot=Math.round(Math.atan2(p.y-s.y,p.x-s.x)*180/Math.PI+90);
@@ -649,20 +1192,22 @@ cv.onmousemove=e=>{
   }
   draw();
 };
-cv.onmouseup=()=>{drag=null;};
+cv.onmouseup=()=>{drag=null; GUIDE.length=0; draw();};
 
 document.getElementById('add').onclick=()=>{
   const it=curItem(); if(!it)return;
+  pushUndo();
   const w=it.img.width,h=it.img.height;
   it.bubbles.push({x:w*0.22,y:h*0.15,tx:w*0.30,ty:h*0.27,
     a1:Math.PI*0.62,a2:Math.PI*0.80,size:22,cpl:6,padX:26,padY:16,
-    tail:true,op:97,stroke:3,style:'smooth',fill:'#ffffff',line:'#141414',
+    tail:true,vertical:false,op:97,stroke:3,style:'smooth',fill:'#ffffff',line:'#141414',
     spikes:6,scoop:0.70,jitter:0.12,randomize:true,tdense:64,tlen:14,soft:0.05,corner:14,
     seed:Math.random()*9999,text:'在这里打字'});
   selB=it.bubbles.length-1; selS=-1; sync(); draw();
 };
 document.getElementById('addSfx').onclick=()=>{
   const it=curItem(); if(!it)return;
+  pushUndo();
   it.sfx=it.sfx||[];
   const w=it.img.width,h=it.img.height;
   it.sfx.push({x:w*0.7,y:h*0.75,size:40,rot:-8,fill:'#ffffff',line:'#141414',strokeW:6,glow:0,sign:'none',textMode:'solid',textA:'#ffd76a',textB:'#ff5b5b',gradDir:'h',text:'哗——'});
@@ -670,8 +1215,54 @@ document.getElementById('addSfx').onclick=()=>{
 };
 document.getElementById('delSfx').onclick=()=>{const it=curItem();
   if(it&&selS>=0){it.sfx.splice(selS,1);selS=-1;sync();draw();}};
+document.getElementById('addCensor').onclick=()=>{
+  const it=curItem(); if(!it) return;
+  pushUndo();
+  it.censor=it.censor||[];
+  const w=it.img.width, h=it.img.height;
+  it.censor.push({x:w*0.3,y:h*0.35,w:w*0.35,h:h*0.2,type:'mosaic',strength:14,color:'#000000',op:100});
+  selC=it.censor.length-1; selB=-1; selS=-1; sync(); draw();
+};
+document.getElementById('delCensor').onclick=()=>{const it=curItem();
+  if(it&&selC>=0){it.censor.splice(selC,1);selC=-1;sync();draw();}};
+const addBrushEl=document.getElementById('addBrush');
+if(addBrushEl) addBrushEl.onclick=()=>{
+  BRUSHING=!BRUSHING;
+  addBrushEl.style.background = BRUSHING ? 'var(--accent)' : '';
+  addBrushEl.textContent = BRUSHING ? '🖌 涂抹中…（再点结束）' : '🖌 开始涂抹';
+  toast(BRUSHING ? '在画面上拖动涂抹，涂哪盖哪' : '已退出涂抹');
+};
+const delBrushEl=document.getElementById('delBrush');
+if(delBrushEl) delBrushEl.onclick=()=>{const it=curItem();
+  if(it&&selC>=0&&it.censor[selC]&&it.censor[selC].type==='brush'){pushUndo();it.censor.splice(selC,1);selC=-1;sync();draw();}};
+const brushModeEl=document.getElementById('brushMode');
+if(brushModeEl) brushModeEl.onchange=e=>{
+  BRUSH_MODE=e.target.value;
+  const it=curItem();
+  if(it&&selC>=0&&it.censor[selC]&&it.censor[selC].type==='brush'){ pushUndo(); it.censor[selC].mode=BRUSH_MODE; draw(); }
+};
+const glowColorEl=document.getElementById('glowColor');
+if(glowColorEl) glowColorEl.oninput=e=>{
+  BRUSH_COLOR=e.target.value;
+  const it=curItem();
+  if(it&&selC>=0&&it.censor[selC]&&it.censor[selC].type==='brush'){ it.censor[selC].color=BRUSH_COLOR; draw(); }
+};
+const glowFeatherEl=document.getElementById('glowFeather');
+if(glowFeatherEl) glowFeatherEl.oninput=e=>{
+  BRUSH_FEATHER=+e.target.value;
+  document.getElementById('glowFv').textContent=e.target.value;
+  const it=curItem();
+  if(it&&selC>=0&&it.censor[selC]&&it.censor[selC].type==='brush'){ it.censor[selC].feather=BRUSH_FEATHER; draw(); }
+};
+const brushSizeEl=document.getElementById('brushSize');
+if(brushSizeEl) brushSizeEl.oninput=e=>{
+  BRUSH_SIZE=+e.target.value;
+  document.getElementById('brushSv').textContent=e.target.value;
+  const it=curItem();
+  if(it&&selC>=0&&it.censor[selC]&&it.censor[selC].type==='brush'){ it.censor[selC].size=BRUSH_SIZE; draw(); }
+};
 document.getElementById('del').onclick=()=>{const it=curItem();
-  if(it&&selB>=0){it.bubbles.splice(selB,1);selB=-1;sync();draw();}};
+  if(it&&selB>=0){pushUndo(); it.bubbles.splice(selB,1);selB=-1;sync();draw();}};
 
 const bindS=(id,fn)=>{const el=document.getElementById(id); if(el) el.oninput=e=>{fn(e.target.value);draw();};};
 bindS('txt',v=>{const it=curItem(); if(it&&selB>=0)it.bubbles[selB].text=v;});
@@ -693,6 +1284,50 @@ document.getElementById('style').onchange=e=>{const it=curItem();
   if(it&&selB>=0){it.bubbles[selB].style=e.target.value;sync();draw();}};
 document.getElementById('tail').onchange=e=>{const it=curItem();
   if(it&&selB>=0){it.bubbles[selB].tail=e.target.checked;draw();}};
+document.getElementById('vertTxt').onchange=e=>{const it=curItem();
+  if(it&&selB>=0){pushUndo(); it.bubbles[selB].vertical=e.target.checked; draw();}};
+document.getElementById('dashTxt').onchange=e=>{const it=curItem();
+  if(it&&selB>=0){pushUndo(); it.bubbles[selB].dash=e.target.checked; draw();}};
+document.getElementById('addTail').onclick=()=>{
+  const it=curItem(); if(!it||selB<0){ toast('先选中一个气泡'); return; }
+  pushUndo();
+  const b=it.bubbles[selB];
+  b.tail=true;
+  const tails=tailsOf(b);
+  const last=tails[tails.length-1] || {tx:b.tx,ty:b.ty,a1:b.a1,a2:b.a2};
+  const da=1.2;   // 新箭头偏转约 70°
+  const dist=Math.max(40, Math.hypot(last.tx-b.x,last.ty-b.y));
+  const ang=Math.atan2(last.ty-b.y,last.tx-b.x)+da;
+  tails.push({tx:b.x+Math.cos(ang)*dist, ty:b.y+Math.sin(ang)*dist, a1:last.a1+da, a2:last.a2+da});
+  sync(); draw(); toast('已加一个箭头（共 '+tails.length+' 个）');
+};
+document.getElementById('delTail').onclick=()=>{
+  const it=curItem(); if(!it||selB<0) return;
+  const b=it.bubbles[selB], tails=tailsOf(b);
+  if(tails.length<=1){ toast('只剩一个箭头了'); return; }
+  pushUndo(); tails.pop(); sync(); draw(); toast('已删除一个箭头');
+};
+
+const STYLE_KEYS=['style','size','cpl','padX','padY','fill','line','op','stroke','tail','dash','vertical',
+  'textMode','textA','textB','gradDir','spikes','scoop','jitter','randomize','tdense','tlen','soft','corner'];
+function applyStyleTo(target, srcBubble){
+  STYLE_KEYS.forEach(k=>{ if(srcBubble[k]!==undefined) target[k]=JSON.parse(JSON.stringify(srcBubble[k])); });
+}
+document.getElementById('applyPage').onclick=()=>{
+  const it=curItem(); if(!it||selB<0){ toast('先选中一个气泡'); return; }
+  pushUndo();
+  const src=it.bubbles[selB];
+  it.bubbles.forEach((b,i)=>{ if(i!==selB) applyStyleTo(b,src); });
+  draw(); toast('已套用到本页 '+it.bubbles.length+' 个气泡');
+};
+document.getElementById('applyAll').onclick=()=>{
+  const it=curItem(); if(!it||selB<0){ toast('先选中一个气泡'); return; }
+  pushUndo();
+  const src=it.bubbles[selB];
+  let n=0;
+  items.forEach(pg=>{ (pg.bubbles||[]).forEach(b=>{ applyStyleTo(b,src); n++; if(b.seed==null) b.seed=Math.random()*9999; }); });
+  draw(); toast('已套用到 '+n+' 个气泡');
+};
 document.getElementById('role').onchange=e=>{const it=curItem();
   if(it){it.special=e.target.checked;renderList();}};
 
@@ -705,6 +1340,16 @@ bindS('sfxW',v=>{document.getElementById('sfxwv').textContent=v;const it=curItem
 bindS('sfxGlow',v=>{document.getElementById('sfxgv').textContent=v;const it=curItem();if(it&&selS>=0)it.sfx[selS].glow=+v;});
 bindS('sfxA',v=>{const it=curItem();if(it&&selS>=0)it.sfx[selS].textA=v;});
 bindS('sfxB',v=>{const it=curItem();if(it&&selS>=0)it.sfx[selS].textB=v;});
+const cenTypeEl=document.getElementById('cenType');
+if(cenTypeEl) cenTypeEl.onchange=e=>{const it=curItem();if(it&&selC>=0){it.censor[selC].type=e.target.value;draw();}};
+const cenSEl=document.getElementById('cenStrong');
+if(cenSEl) cenSEl.oninput=e=>{document.getElementById('cenSv').textContent=e.target.value;
+  const it=curItem();if(it&&selC>=0){it.censor[selC].strength=+e.target.value;draw();}};
+const cenCEl=document.getElementById('cenColor');
+if(cenCEl) cenCEl.oninput=e=>{const it=curItem();if(it&&selC>=0){it.censor[selC].color=e.target.value;draw();}};
+const cenOEl=document.getElementById('cenOp');
+if(cenOEl) cenOEl.oninput=e=>{document.getElementById('cenOv').textContent=e.target.value+'%';
+  const it=curItem();if(it&&selC>=0){it.censor[selC].op=+e.target.value;draw();}};
 const smEl=document.getElementById('sfxMode');
 if(smEl) smEl.onchange=e=>{const it=curItem();if(it&&selS>=0){it.sfx[selS].textMode=e.target.value;sync();draw();}};
 const sdEl=document.getElementById('sfxDir');
@@ -829,13 +1474,95 @@ const ACTIONS=[
   {id:'saveOne',name:'导出当前页',     def:'ctrl+s'},
   {id:'saveAll',name:'导出全部',       def:'ctrl+shift+s'},
   {id:'dup',    name:'复制选中气泡',   def:'ctrl+d'},
-  {id:'settings',name:'打开设置',      def:'f2'}
+  {id:'settings',name:'打开设置',      def:'f2'},
+  {id:'undo',   name:'撤销',           def:'ctrl+z'},
+  {id:'redo',   name:'重做',           def:'ctrl+shift+z'},
+  {id:'saveProj',name:'保存工程',      def:'ctrl+alt+s'}
 ];
 let SET={bg:'#1b1b1f',panel:'#232329',strip:'#16161a',accent:'#2d6cdf',w:352,
          bgimg:'',bgop:35,bgblur:0,bgdim:30,keys:{}};
 function loadSet(){
   try{const raw=localStorage.getItem(SET_KEY); if(raw) SET=Object.assign(SET,JSON.parse(raw));}catch(e){}
   ACTIONS.forEach(a=>{ if(!SET.keys[a.id]) SET.keys[a.id]=a.def; });
+}
+/* ---------- 字体 ---------- */
+const COMMON_FONTS=['Microsoft YaHei','SimSun','SimHei','KaiTi','FangSong','DengXian','Noto Sans SC','Source Han Sans SC','PingFang SC','YouYuan','LiSu','Microsoft JhengHei'];
+function fontHint(msg){ const el=document.getElementById('fontHint'); if(el) el.textContent=msg||''; }
+function fillFontOptions(){
+  const sel=document.getElementById('fontSel'); if(!sel) return;
+  const cur=SET.font||'';
+  const list=[...new Set((LOCAL_FONTS&&LOCAL_FONTS.length?LOCAL_FONTS:COMMON_FONTS))];
+  sel.innerHTML='';
+  const d=document.createElement('option'); d.value=''; d.textContent='默认（微软雅黑）'; sel.appendChild(d);
+  list.forEach(f=>{ const o=document.createElement('option'); o.value=f; o.textContent=f; sel.appendChild(o); });
+  if(cur && !list.includes(cur)){ const o=document.createElement('option'); o.value=cur; o.textContent=cur; sel.appendChild(o); }
+  sel.value=cur;
+}
+function initFontUI(){
+  const scan=document.getElementById('scanFonts');
+  if(scan) scan.onclick=async()=>{
+    if(typeof window.queryLocalFonts!=='function'){ fontHint('浏览器不支持检测，请用「加载字体文件」'); return; }
+    fontHint('检测中…');
+    try{
+      const fonts=await window.queryLocalFonts();
+      const fams=[...new Set(fonts.map(f=>f.family))].sort((a,b)=>a.localeCompare(b,'zh'));
+      LOCAL_FONTS=fams;
+      fillFontOptions();
+      fontHint('检测到 '+fams.length+' 个字体');
+    }catch(e){
+      fontHint(e && e.name==='NotAllowedError' ? '没授权读取字体' : ('失败: '+(e.message||e)));
+    }
+  };
+  const sel=document.getElementById('fontSel');
+  if(sel) sel.onchange=e=>{ SET.font=e.target.value; saveSet(); draw(); };
+  const load=document.getElementById('loadFont');
+  const file=document.getElementById('fontFile');
+  if(load && file) load.onclick=()=>file.click();
+  if(file) file.onchange=e=>{
+    const f=e.target.files[0]; if(!f) return;
+    const name=f.name.replace(/\.[^.]+$/,'');
+    const r=new FileReader();
+    r.onload=async()=>{
+      try{
+        const ff=new FontFace(name, r.result);
+        await ff.load();
+        document.fonts.add(ff);
+        if(!LOCAL_FONTS.includes(name)) LOCAL_FONTS.unshift(name);
+        SET.font=name; saveSet(); fillFontOptions();
+        const s2=document.getElementById('fontSel'); if(s2) s2.value=name;
+        draw(); fontHint('已加载 '+name);
+      }catch(err){ fontHint('字体加载失败'); }
+    };
+    r.readAsArrayBuffer(f);
+  };
+  fillFontOptions();
+}
+initFontUI();
+{
+  const sb=document.getElementById('sortByName');
+  if(sb) sb.onclick=()=>{ pushUndo(); sortByName(); toast('已按文件名排序'); };
+}
+
+/* ---------- 文件名自然排序 ---------- */
+function natCmp(a,b){
+  const re=/(\d+)|(\D+)/g;
+  const pa=String(a).match(re)||[], pb=String(b).match(re)||[];
+  const n=Math.max(pa.length,pb.length);
+  for(let i=0;i<n;i++){
+    const x=pa[i]||'', y=pb[i]||'';
+    if(x===y) continue;
+    const nx=/^\d+$/.test(x), ny=/^\d+$/.test(y);
+    if(nx&&ny){ const d=parseInt(x,10)-parseInt(y,10); if(d) return d; }
+    return x.localeCompare(y);
+  }
+  return 0;
+}
+function sortByName(){
+  if(!items.length) return;
+  const keep=items[cur];
+  items.sort((x,y)=>natCmp(x.name,y.name));
+  if(keep && items.indexOf(keep)>=0) cur=items.indexOf(keep);
+  renderList(); sync(); draw();
 }
 function saveSet(){ try{localStorage.setItem(SET_KEY,JSON.stringify(SET));}catch(e){alert('保存失败：背景图太大时浏览器可能存不下');} }
 function applySet(){
@@ -900,6 +1627,7 @@ function actNext(){ if(!items.length)return; cur=(cur+1)%items.length; selB=-1; 
 function actPrev(){ if(!items.length)return; cur=(cur-1+items.length)%items.length; selB=-1; selS=-1; sync(); draw(); renderList(); }
 function actDup(){
   const it=curItem(); if(!it||selB<0)return;
+  pushUndo();
   const b=JSON.parse(JSON.stringify(it.bubbles[selB]));
   b.x+=30; b.y+=30; b.tx+=30; b.ty+=30; b.seed=Math.random()*9999;
   it.bubbles.push(b); selB=it.bubbles.length-1; sync(); draw();
@@ -924,13 +1652,15 @@ window.addEventListener('keydown',(ev)=>{
   else if(hit==='saveAll') document.getElementById('saveAll').click();
   else if(hit==='dup') actDup();
   else if(hit==='settings') document.getElementById('modal').classList.toggle('on');
+  else if(hit==='undo') doUndo();
+  else if(hit==='redo') doRedo();
+  else if(hit==='saveProj') saveProject();
 });
 function refreshTabs(){ renderList(); }
 
 /* 弹窗交互 */
 loadSet(); 
-document.getElementById('gear').onclick=()=>{document.getElementById('modal').classList.add('on'); applySet(); renderKeys();};
-document.getElementById('mClose').onclick=()=>document.getElementById('modal').classList.remove('on');
+document.getElementById('gear').onclick=()=>{document.getElementById('modal').classList.add('on'); applySet(); renderKeys();};document.getElementById('mClose').onclick=()=>document.getElementById('modal').classList.remove('on');
 document.getElementById('saveSet').onclick=()=>document.getElementById('modal').classList.remove('on');
 document.getElementById('modal').onclick=(e)=>{ if(e.target.id==='modal') e.currentTarget.classList.remove('on'); };
 [['uiBg','bg'],['uiPanel','panel'],['uiStrip','strip'],['uiAccent','accent']].forEach(([id,k])=>{
@@ -967,6 +1697,123 @@ document.getElementById('uiReset').onclick=()=>{
 };
 applySet(); renderKeys();
 
+
+/* ---------- 工程保存 / 读取 ---------- */
+function imgToDataURL(img, maxSide=1400, quality=0.85){
+  try{
+    const sc=Math.min(1, maxSide/Math.max(img.width,img.height));
+    const c=document.createElement('canvas');
+    c.width=Math.max(1,Math.round(img.width*sc));
+    c.height=Math.max(1,Math.round(img.height*sc));
+    const g=c.getContext('2d');
+    g.drawImage(img,0,0,c.width,c.height);
+    return c.toDataURL('image/jpeg', quality);
+  }catch(e){ return null; }
+}
+function saveProject(){
+  if(!items.length){ toast('还没有导入图片'); return; }
+  const data={ v:1, savedAt:new Date().toISOString(),
+    items: items.map(it=>({
+      name:it.name, done:!!it.done, special:!!it.special,
+      bubbles:it.bubbles||[], sfx:it.sfx||[], censor:it.censor||[],
+      img: imgToDataURL(it.img)
+    }))};
+  const blob=new Blob([JSON.stringify(data)], {type:'application/json'});
+  const fname='typeset_'+new Date().toISOString().slice(0,10)+'.json';
+  if(window.showSaveFilePicker){
+    window.showSaveFilePicker({suggestedName:fname,
+      types:[{description:'工程文件', accept:{'application/json':['.json']}}]})
+      .then(async fh=>{ const w=await fh.createWritable(); await w.write(blob); await w.close();
+        toast('工程已保存：'+fh.name); })
+      .catch(()=>{});
+    return;
+  }
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob); a.download=fname; a.click();
+  toast('工程已保存');
+}
+function loadProjectFile(file){
+  const r=new FileReader();
+  r.onload=()=>{
+    let data;
+    try{ data=JSON.parse(r.result); }catch(e){ toast('文件不是有效的工程'); return; }
+    if(!data || !data.items){ toast('文件不是有效的工程'); return; }
+    pushUndo();
+    const list=[];
+    let pending=data.items.length;
+    if(!pending){ toast('工程是空的'); return; }
+    data.items.forEach((oi,idx)=>{
+      const im=new Image();
+      im.onload=()=>{
+        list[idx]={img:im, url:im.src, name:oi.name||('p'+(idx+1)),
+          done:!!oi.done, special:!!oi.special,
+          bubbles:oi.bubbles||[], sfx:oi.sfx||[], censor:oi.censor||[]};
+        if(--pending===0){
+          items=list.filter(Boolean);
+          cur=items.length?0:-1; selB=-1; selS=-1; selC=-1;
+          renderList(); sync(); draw();
+          toast('已载入 '+items.length+' 页');
+        }
+      };
+      im.onerror=()=>{ if(--pending===0){ items=list.filter(Boolean); renderList(); sync(); draw(); toast('部分图片载入失败'); } };
+      im.src=oi.img||'';
+    });
+  };
+  r.readAsText(file);
+}
+
+/* ---------- 撤销 / 重做 ---------- */
+let UNDO=[], REDO=[];
+const UNDO_MAX=80;
+function deep(v){ return JSON.parse(JSON.stringify(v||[])); }
+function snap(){
+  return {
+    items: items.map(it=>({img:it.img, url:it.url, name:it.name, done:!!it.done, special:!!it.special,
+      bubbles:deep(it.bubbles), sfx:deep(it.sfx), censor:deep(it.censor)})),
+    cur, selB, selS, selC
+  };
+}
+function pushUndo(){
+  UNDO.push(snap());
+  if(UNDO.length>UNDO_MAX) UNDO.shift();
+  REDO.length=0;
+}
+function restoreSnap(sn){
+  items = sn.items.map(o=>({img:o.img, url:o.url, name:o.name, done:o.done, special:o.special,
+    bubbles:deep(o.bubbles), sfx:deep(o.sfx), censor:deep(o.censor)}));
+  cur = Math.max(-1, Math.min(sn.cur, items.length-1));
+  selB = sn.selB; selS = sn.selS; selC = sn.selC;
+  if(selB >= (items[cur]||{bubbles:[]}).bubbles?.length) selB=-1;
+  renderList(); sync(); draw();
+}
+function doUndo(){
+  if(!UNDO.length){ toast('没有可撤销的操作'); return; }
+  REDO.push(snap());
+  restoreSnap(UNDO.pop());
+  toast('已撤销');
+}
+function doRedo(){
+  if(!REDO.length){ toast('没有可重做的操作'); return; }
+  UNDO.push(snap());
+  restoreSnap(REDO.pop());
+  toast('已重做');
+}
+function toast(msg){
+  let t=document.getElementById('toast');
+  if(!t){ t=document.createElement('div'); t.id='toast';
+    t.style.cssText='position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:500;'+
+      'background:#000c;color:#fff;padding:9px 18px;border-radius:20px;font-size:13px;pointer-events:none;'+
+      'opacity:0;transition:opacity .18s';
+    document.body.appendChild(t); }
+  t.textContent=msg; t.style.opacity='1';
+  clearTimeout(t._h); t._h=setTimeout(()=>{t.style.opacity='0';},1200);
+}
+/* 滑块/色盘按下即记快照，拖动过程不重复记 */
+document.addEventListener('pointerdown',(e)=>{
+  const tag=(e.target.tagName||'').toLowerCase();
+  const ty=(e.target.type||'').toLowerCase();
+  if(tag==='input' && (ty==='range'||ty==='color')) pushUndo();
+}, true);
 
 /* ---------- 调色盘（增 / 删 / 改 / 吸管） ---------- */
 if(!SET.palette) SET.palette=['#ffffff','#141414','#ff5b5b','#ffd76a','#5b8cff','#3ad07a','#d8b89a'];
@@ -1021,7 +1868,7 @@ function renderPalette(){
     d.onclick=()=>{ applyColorTo(ACTIVE_COLOR,c); palHint('已上色 '+c); };
     d.ondblclick=(ev)=>{ ev.preventDefault();
       const cur=currentColor();
-      SET.palette[idx]=cur; saveSet(); renderPalette(); palHint('已替换为 '+cur); };
+      SET.palette[idx]=cur; saveSet();  palHint('已替换为 '+cur); };
     d.oncontextmenu=(ev)=>{ ev.preventDefault();
       SET.palette.splice(idx,1); saveSet(); renderPalette(); palHint('已删除该色'); };
     box.appendChild(d);
@@ -1043,6 +1890,17 @@ function renderPalette(){
   });
 }
 renderPalette();
+/* 面板分页 */
+(function(){
+  const btns=[...document.querySelectorAll('#tabs2 button')];
+  const panes=[...document.querySelectorAll('#right .pane')];
+  btns.forEach(b=>{
+    b.onclick=()=>{
+      btns.forEach(x=>x.classList.toggle('on', x===b));
+      panes.forEach(pg=>pg.classList.toggle('on', pg.id===b.dataset.tab));
+    };
+  });
+})();
 renderList(); draw();
 </script>
 
