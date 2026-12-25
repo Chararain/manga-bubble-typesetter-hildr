@@ -132,7 +132,7 @@
   <div id="presetBox">
     <div id="presetHead">
       <span class="t">预设</span>
-      <span class="tip">左键套用 · 右键管理 · 按住 Tab 轮盘</span>
+      <span class="tip">左键套用 · 拖到画布新建 · 右键管理 · 按住 Tab 轮盘</span>
       <button id="presetAdd" class="sec" title="把当前气泡存成预设">＋</button>
     </div>
     <div id="presetBar"></div>
@@ -350,7 +350,7 @@ function fontCss(b){
   return f ? ('"'+f+'", '+DEFAULT_FONT) : DEFAULT_FONT;
 }
 let items=[], cur=-1, selB=-1, selS=-1, selC=-1, drag=null, view='todo', dirHandle=null, NUM={};
-let BRUSHING=false, BRUSH_SIZE=70, BRUSH_MODE='mosaic', BRUSH_COLOR='#ffffff', BRUSH_FEATHER=18, GUIDE=[], INTERNAL_DRAG=false;
+let BRUSHING=false, BRUSH_SIZE=70, BRUSH_MODE='mosaic', BRUSH_COLOR='#ffffff', BRUSH_FEATHER=18, GUIDE=[], INTERNAL_DRAG=false, PRESET_DRAG=false;
 
 function normHex(v){
   let h=(v||'#ffffff').replace('#','').trim();
@@ -1011,6 +1011,11 @@ function importFiles(files){
     e.preventDefault();
     if(INTERNAL_DRAG) return;
     const dt=e.dataTransfer;
+    if(PRESET_DRAG){
+      if(dt) dt.dropEffect='copy';
+      el.style.outline='2px dashed #ffd76a';
+      return;
+    }
     if(dt && dt.types && Array.prototype.indexOf.call(dt.types,'Files')>=0){
       dt.dropEffect='copy';
       el.style.outline='2px dashed var(--accent)';
@@ -1018,9 +1023,30 @@ function importFiles(files){
   });
   el.addEventListener('dragleave', ()=>{ el.style.outline=''; });
   el.addEventListener('drop', e=>{
-    e.preventDefault(); el.style.outline='';
-    if(INTERNAL_DRAG){ INTERNAL_DRAG=false; return; }        // 内部排序拖拽，忽略
+    e.preventDefault(); e.stopPropagation(); el.style.outline='';
     const dt=e.dataTransfer;
+    // 预设拖进画布 → 在该处新建一个气泡
+    if(PRESET_DRAG || (dt && dt.getData && (dt.getData('text/plain')||'').startsWith('preset:'))){
+      PRESET_DRAG=false;
+      const raw=(dt && dt.getData) ? (dt.getData('text/plain')||'') : '';
+      const pid=raw.slice(7);
+      const p2=presetById(pid);
+      const it=curItem();
+      if(p2 && it){
+        pushUndo();
+        const pt=(id==='cv') ? pos(e) : (()=>{
+          // 拖到左栏/列表：放到画面中间
+          return {x:it.img.width/2, y:it.img.height/2};
+        })();
+        const b=makeBubbleAt(it, p2, pt.x, pt.y);
+        it.bubbles.push(b);
+        selB=it.bubbles.length-1; selS=-1; selC=-1;
+        sync(); draw(); renderList();
+        toast('已新建「'+p2.name+'」气泡');
+      }
+      return;
+    }
+    if(INTERNAL_DRAG){ INTERNAL_DRAG=false; return; }        // 内部排序拖拽，忽略
     if(!dt) return;
     const isFiles = dt.types && Array.prototype.indexOf.call(dt.types,'Files')>=0;
     if(isFiles && dt.files && dt.files.length){ importFiles(dt.files); }
@@ -1978,6 +2004,20 @@ renderPalette();
 })();
 
 /* ---------- 预设 ---------- */
+function makeBubbleAt(it, p, px, py){
+  const W=it.img.width, H=it.img.height;
+  const b={x:px, y:py, a1:Math.PI*0.62, a2:Math.PI*0.80, size:22, cpl:6, padX:26, padY:16,
+    tail:true, vertical:false, op:97, stroke:3, style:'smooth', fill:'#ffffff', line:'#141414',
+    spikes:6, scoop:0.70, jitter:0.12, randomize:true, tdense:64, tlen:14, soft:0.05, corner:14,
+    dash:false, seed:Math.random()*9999, text:'在这里打字'};
+  PRESET_FIELDS.forEach(k=>{ if(p && p[k]!==undefined) b[k]=JSON.parse(JSON.stringify(p[k])); });
+  // 尾巴指向左下方，长度按气泡大小自适应
+  const m=metrics(b);
+  const ang=Math.PI*0.72, L=Math.max(m.rx,m.ry)*1.7;
+  b.tx=b.x+Math.cos(ang)*L; b.ty=b.y+Math.sin(ang)*L;
+  b.a1=ang-0.18; b.a2=ang+0.18;
+  return b;
+}
 const PRESET_FIELDS=['style','size','cpl','padX','padY','fill','line','stroke','op','dash','vertical','tail',
   'textMode','textA','textB','gradDir','spikes','scoop','jitter','randomize','tdense','tlen','soft','corner','font'];
 const BUILTIN_PRESETS=[
@@ -2066,7 +2106,14 @@ function renderPresets(){
     d.querySelector('.nm').textContent=p.name;
     if(p.hotkey) d.querySelector('.hk').textContent=p.hotkey;
     drawPresetPreview(d.querySelector('canvas'), p);
-    d.title=p.name+'\n左键套用 / 右键管理';
+    d.title=p.name+'\n左键套用 / 右键管理 / 拖到画布 = 新建气泡';
+    d.setAttribute('draggable','true');
+    d.ondragstart=(ev)=>{
+      ev.dataTransfer.effectAllowed='copy';
+      ev.dataTransfer.setData('text/plain','preset:'+p.id);
+      PRESET_DRAG=true;
+    };
+    d.ondragend=()=>{ PRESET_DRAG=false; };
     d.onclick=()=>applyPreset(p.id);
     d.oncontextmenu=(ev)=>{ ev.preventDefault(); showPresetMenu(ev.clientX, ev.clientY, p.id); };
     bar.appendChild(d);
